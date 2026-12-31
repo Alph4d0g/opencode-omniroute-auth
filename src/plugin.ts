@@ -456,7 +456,7 @@ const CODEX_REMOTE_COMPACTION_BETA = 'remote_compaction_v2';
 function isNativeCompaction(compaction: OmniRouteConfig['compaction']): boolean {
   if (compaction === undefined || compaction === false) return false;
   if (compaction === 'native') return true;
-  return typeof compaction === 'object' && compaction.type === 'native';
+  return isRecord(compaction) && compaction.type === 'native';
 }
 
 function mergeCompactionHeaders(

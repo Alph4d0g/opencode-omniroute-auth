@@ -4,7 +4,7 @@ import { mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
-import { setup } from '../dist/src/plugin-v2.js';
+import { setup, toV2Model } from '../dist/src/plugin-v2.js';
 import { sanitizeChatPayload } from '../dist/src/http-sanitize.js';
 import { normalizeCompactionConfig } from '../dist/src/plugin.js';
 
@@ -128,6 +128,14 @@ test('normalizeCompactionConfig accepts OpenCode object shape', () => {
   assert.deepEqual(normalizeCompactionConfig({ type: 'native' }, 'chat'), { type: 'native' });
   assert.deepEqual(normalizeCompactionConfig({ type: 'summary' }, 'responses'), { type: 'summary' });
   assert.equal(normalizeCompactionConfig(false, 'responses'), false);
+});
+
+test('toV2Model tolerates a null compaction value without throwing', () => {
+  const model = toV2Model(
+    { id: 'test-model', name: 'Test Model' },
+    { baseUrl: DEAD_BASE_URL, apiKey: '', apiMode: 'responses', compaction: null },
+  );
+  assert.equal(model.settings, undefined);
 });
 
 test('responses sanitizer preserves compaction_trigger input items', () => {

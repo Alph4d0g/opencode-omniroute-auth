@@ -128,7 +128,7 @@ function toCompactionSetting(config) {
         return undefined;
     if (value === 'native' || value === 'summary')
         return { type: value };
-    if (typeof value === 'object' && (value.type === 'native' || value.type === 'summary')) {
+    if (isRecord(value) && (value.type === 'native' || value.type === 'summary')) {
         return { type: value.type };
     }
     return undefined;

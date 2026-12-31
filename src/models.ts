@@ -19,6 +19,7 @@ import type { ModelsDevIndex, ModelsDevModel } from './models-dev.js';
 import { enrichComboModels, clearComboCache, splitModelId } from './omniroute-combos.js';
 import { warn, debug } from './logger.js';
 import { createDiscoveryHeaders, getDiscoveryCacheKey } from './discovery.js';
+import { trimTrailingSlashes } from './url.js';
 
 /**
  * Model cache entry
@@ -364,7 +365,7 @@ export async function fetchModels(
   }
 
   // Use default baseUrl if not provided to prevent undefined URL
-  const baseUrl = (config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL).replace(/\/+$/, '');
+  const baseUrl = trimTrailingSlashes(config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL);
   const modelsUrl = `${baseUrl}${OMNIROUTE_ENDPOINTS.MODELS}`;
 
   debug(`Fetching models from ${modelsUrl}`);

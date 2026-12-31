@@ -2,6 +2,7 @@ import { modelsDevToMetadata, calculateLowestCommonCapabilities, resolveProvider
 import { REQUEST_TIMEOUT, OMNIROUTE_ENDPOINTS } from './constants.js';
 import { warn, debug } from './logger.js';
 import { createDiscoveryHeaders, getDiscoveryCacheKey } from './discovery.js';
+import { trimTrailingSlashes } from './url.js';
 export function sanitizeForLog(value) {
     // Remove all control characters except tab (0x09)
     return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
@@ -14,7 +15,7 @@ const COMBO_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
  * Falls back to /api/combos on HTTP 404 for older OmniRoute versions.
  */
 export async function fetchComboData(config) {
-    const baseUrl = (config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL).replace(/\/+$/, '');
+    const baseUrl = trimTrailingSlashes(config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL);
     const apiKey = config.apiKey;
     const cacheKey = getDiscoveryCacheKey(config, apiKey);
     // Check cache first
@@ -23,8 +24,9 @@ export async function fetchComboData(config) {
         debug('Using cached combo data');
         return cached.combos;
     }
-    const v1CombosUrl = `${baseUrl.replace(/\/$/, '')}${OMNIROUTE_ENDPOINTS.COMBOS}`;
-    const legacyCombosUrl = `${baseUrl.replace(/\/v1\/?$/, '').replace(/\/$/, '')}/api/combos`;
+    const v1CombosUrl = `${baseUrl}${OMNIROUTE_ENDPOINTS.COMBOS}`;
+    const legacyBaseUrl = baseUrl.endsWith('/v1') ? baseUrl.slice(0, -3) : baseUrl;
+    const legacyCombosUrl = `${legacyBaseUrl}/api/combos`;
     async function tryFetch(url, allow404Fallback) {
         debug(`Fetching combo data from ${url}`);
         const controller = new AbortController();

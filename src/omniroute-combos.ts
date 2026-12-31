@@ -9,6 +9,7 @@ import {
 import { REQUEST_TIMEOUT, OMNIROUTE_ENDPOINTS } from './constants.js';
 import { warn, debug } from './logger.js';
 import { createDiscoveryHeaders, getDiscoveryCacheKey } from './discovery.js';
+import { trimTrailingSlashes } from './url.js';
 
 export function sanitizeForLog(value: string): string {
   // Remove all control characters except tab (0x09)
@@ -63,7 +64,7 @@ type ComboFetchOutcome =
 export async function fetchComboData(
   config: OmniRouteConfig,
 ): Promise<Map<string, OmniRouteCombo> | null> {
-  const baseUrl = (config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL).replace(/\/+$/, '');
+  const baseUrl = trimTrailingSlashes(config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL);
   const apiKey = config.apiKey;
   const cacheKey = getDiscoveryCacheKey(config, apiKey);
 
@@ -74,8 +75,9 @@ export async function fetchComboData(
     return cached.combos;
   }
 
-  const v1CombosUrl = `${baseUrl.replace(/\/$/, '')}${OMNIROUTE_ENDPOINTS.COMBOS}`;
-  const legacyCombosUrl = `${baseUrl.replace(/\/v1\/?$/, '').replace(/\/$/, '')}/api/combos`;
+  const v1CombosUrl = `${baseUrl}${OMNIROUTE_ENDPOINTS.COMBOS}`;
+  const legacyBaseUrl = baseUrl.endsWith('/v1') ? baseUrl.slice(0, -3) : baseUrl;
+  const legacyCombosUrl = `${legacyBaseUrl}/api/combos`;
 
   async function tryFetch(
     url: string,

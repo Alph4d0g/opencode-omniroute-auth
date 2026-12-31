@@ -3,6 +3,7 @@ import { getModelsDevIndex, normalizeModelKey, getSubscriptionFallback, stripVar
 import { enrichComboModels, clearComboCache, splitModelId } from './omniroute-combos.js';
 import { warn, debug } from './logger.js';
 import { createDiscoveryHeaders, getDiscoveryCacheKey } from './discovery.js';
+import { trimTrailingSlashes } from './url.js';
 /**
  * In-memory model cache keyed by endpoint, API key, headers, and enrichment options
  */
@@ -289,7 +290,7 @@ export async function fetchModels(config, apiKey, forceRefresh = false) {
         debug('Forcing model refresh');
     }
     // Use default baseUrl if not provided to prevent undefined URL
-    const baseUrl = (config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL).replace(/\/+$/, '');
+    const baseUrl = trimTrailingSlashes(config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL);
     const modelsUrl = `${baseUrl}${OMNIROUTE_ENDPOINTS.MODELS}`;
     debug(`Fetching models from ${modelsUrl}`);
     const controller = new AbortController();

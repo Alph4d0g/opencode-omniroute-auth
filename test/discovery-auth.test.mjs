@@ -50,7 +50,10 @@ test('model discovery forwards gateway credentials without sending them to model
   assert.equal(discovery.headers.get('CF-Access-Client-Id'), 'client-id');
   assert.equal(discovery.headers.get('CF-Access-Client-Secret'), 'client-secret');
   assert.equal(discovery.headers.get('Authorization'), 'Bearer active-key');
-  const metadata = requests.find((request) => request.url.startsWith('https://metadata.example'));
+  const metadata = requests.find((request) => {
+    const url = new URL(request.url);
+    return url.protocol === 'https:' && url.hostname === 'metadata.example';
+  });
   assert.ok(metadata);
   assert.equal(metadata.headers.get('CF-Access-Client-Secret'), null);
 });

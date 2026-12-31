@@ -326,7 +326,7 @@ function isNativeCompaction(compaction) {
         return false;
     if (compaction === 'native')
         return true;
-    return typeof compaction === 'object' && compaction.type === 'native';
+    return isRecord(compaction) && compaction.type === 'native';
 }
 function mergeCompactionHeaders(headers, compaction, apiMode) {
     if (!isNativeCompaction(compaction) || apiMode !== 'responses') {
