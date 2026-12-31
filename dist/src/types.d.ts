@@ -147,8 +147,8 @@ export interface OmniRouteConfig {
     /**
      * OpenCode V2 native compaction setting for the registered provider.
      *
-     * - `"native"` (default for `apiMode: "responses"`): use the provider's
-     *   compaction endpoint/trigger (OpenAI Responses remote compaction v2).
+     * - `"native"`: use provider compaction for all models in Responses mode.
+     *   If omitted, only direct Codex models default to native in Responses mode.
      * - `"summary"`: use OpenCode's local summary compaction.
      * - `false`: do not set a compaction preference.
      */

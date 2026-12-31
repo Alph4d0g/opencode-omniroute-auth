@@ -75,7 +75,10 @@ function run(args, env) {
 }
 
 async function stop(child) {
-  if (!child?.pid || child.exitCode !== null) return;
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  // The credential smoke restarts the server on the same port. Wait for the
+  // old listener to close before the readiness probe can see the new server.
+  const closed = new Promise((resolveClose) => child.once('close', resolveClose));
   if (process.platform === 'win32') {
     await new Promise((resolveStop) => {
       const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
@@ -83,6 +86,7 @@ async function stop(child) {
       killer.on('close', resolveStop);
     });
   } else child.kill('SIGTERM');
+  await closed;
 }
 
 async function startBackend(env, port) {

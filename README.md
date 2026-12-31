@@ -159,6 +159,7 @@ The plugin works out-of-the-box with just a base URL and a key. All options live
 |--------|------|---------|-------------|
 | `baseURL` | string | `http://localhost:20128/v1` | OmniRoute API base URL. Supports `{env:VAR}` templates. |
 | `apiMode` | `'chat' \| 'responses'` | `chat` | Provider API mode. Falls back to `chat` on unsupported values. |
+| `compaction` (V2) | `'native' \| 'summary' \| { type: 'native' \| 'summary' } \| false` | Native for direct Codex models in Responses mode | Use `summary` for OpenCode text summaries. `false` leaves the policy to OpenCode. Set `native` provider-wide only when all routes support it. |
 | `modelCacheTtl` | number | `300000` | Model cache TTL in milliseconds. |
 | `refreshOnList` | boolean | `true` | Refresh models when the model list is opened. |
 | `modelsDev` | object | enabled | models.dev enrichment settings (see below). |
@@ -166,6 +167,12 @@ The plugin works out-of-the-box with just a base URL and a key. All options live
 | `modelNameDisplay` | `'name' \| 'id' \| 'prefixed'` | `name` | Use model `name` (default), `id`, or provider-prefixed name in the model picker. |
 | `hideModelAliases` | boolean | `false` | Hide alias models that have a `parent` field in `/v1/models`. |
 | `headers` | `Record<string, string>` | — | Extra HTTP headers sent with every request to `baseURL`, in addition to `Authorization` and `Content-Type`. Useful for a reverse proxy/gateway in front of OmniRoute that needs its own credentials, e.g. Cloudflare Access service tokens. |
+
+Native compaction for Codex OAuth over HTTP or Responses WebSocket requires an OmniRoute build with
+[Codex beta-feature support](https://github.com/cheaper-inference/OmniRoute/pull/25210).
+The gateway sets the Codex negotiation header when it calls the upstream. For app-server connections,
+use `summary`. To override the policy for an individual model, set
+`providers.omniroute.models["<model-id>"].settings.compaction` in OpenCode.
 
 Full V2 example:
 

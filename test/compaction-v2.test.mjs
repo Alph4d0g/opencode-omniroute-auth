@@ -61,24 +61,35 @@ function makeCtx({ options = {}, connection = null, credential = null } = {}) {
   return { ctx, calls };
 }
 
-test('V2 responses mode defaults provider compaction to native', async () => {
+test('V2 responses mode does not advertise Codex betas on the provider', async () => {
   const dataHome = makeDataHome();
   const restore = withAuthEnv({ dataHome, envKey: 'test-key' });
   try {
     const { ctx, calls } = makeCtx({ options: { baseURL: DEAD_BASE_URL, apiMode: 'responses' } });
     const dispose = await setup(ctx);
     try {
-      assert.equal(calls.added.info.settings.compaction?.type, 'native');
+      assert.equal(calls.added.info.settings.compaction, undefined);
       assert.equal(calls.added.info.settings.baseURL, DEAD_BASE_URL);
       assert.ok(Array.isArray(calls.added.models) && calls.added.models.length > 0);
-      assert.equal(calls.added.models[0].settings?.compaction?.type, 'native');
-      assert.match(String(calls.added.info.headers?.['x-codex-beta-features'] ?? ''), /remote_compaction_v2/);
+      assert.equal(calls.added.models[0].settings?.compaction, undefined);
+      assert.equal(calls.added.info.headers?.['x-codex-beta-features'], undefined);
     } finally {
       await dispose();
     }
   } finally {
     restore();
     rmSync(dataHome, { recursive: true, force: true });
+  }
+});
+
+test('only direct Codex routes default to native compaction in Responses mode', () => {
+  const config = { baseUrl: DEAD_BASE_URL, apiKey: '', apiMode: 'responses' };
+  for (const id of ['codex/gpt-6.2-sol', 'cx/gpt-6.2-sol', 'auto/best', 'openai/gpt-6.2-sol', 'gpt-6.2-sol']) {
+    const model = { id, name: id };
+    const expected = id.startsWith('codex/') || id.startsWith('cx/') ? { type: 'native' } : undefined;
+    assert.deepEqual(toV2Model(model, config).settings?.compaction, expected, id);
+    assert.equal(toV2Model(model, { ...config, apiMode: 'chat' }).settings?.compaction, undefined);
+    assert.equal(toV2Model(model, { ...config, compaction: false }).settings?.compaction, undefined);
   }
 });
 
@@ -118,6 +129,15 @@ test('V2 compaction option can be disabled or set to summary', async () => {
     } finally {
       await disposeSummary();
     }
+
+    const native = makeCtx({ options: { baseURL: DEAD_BASE_URL, apiMode: 'responses', compaction: 'native' } });
+    const disposeNative = await setup(native.ctx);
+    try {
+      assert.deepEqual(native.calls.added.info.settings.compaction, { type: 'native' });
+      assert.equal(native.calls.added.models[0].settings?.compaction, undefined);
+    } finally {
+      await disposeNative();
+    }
   } finally {
     restore();
     rmSync(dataHome, { recursive: true, force: true });
@@ -125,7 +145,8 @@ test('V2 compaction option can be disabled or set to summary', async () => {
 });
 
 test('normalizeCompactionConfig accepts OpenCode object shape', () => {
-  assert.deepEqual(normalizeCompactionConfig({ type: 'native' }, 'chat'), { type: 'native' });
+  assert.deepEqual(normalizeCompactionConfig({ type: 'native' }, 'responses'), { type: 'native' });
+  assert.equal(normalizeCompactionConfig({ type: 'native' }, 'chat'), false);
   assert.deepEqual(normalizeCompactionConfig({ type: 'summary' }, 'responses'), { type: 'summary' });
   assert.equal(normalizeCompactionConfig(false, 'responses'), false);
 });

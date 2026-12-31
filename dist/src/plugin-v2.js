@@ -1,5 +1,5 @@
 import { DEFAULT_CONTEXT_LIMIT, MODEL_CACHE_TTL, OMNIROUTE_CHAT_PROVIDER_PACKAGE, OMNIROUTE_DEFAULT_MODELS, OMNIROUTE_PLUGIN_ID, OMNIROUTE_PROVIDER_ID, OMNIROUTE_RESPONSES_PROVIDER_PACKAGE, } from './constants.js';
-import { buildReasoningVariants, fetchModels, resolveOutputLimit } from './models.js';
+import { buildReasoningVariants, fetchModels, resolveOutputLimit, resolveProviderAliasForMetadata, } from './models.js';
 import { debug, describeError, warn } from './logger.js';
 import { sanitizeForLog } from './omniroute-combos.js';
 import { applyModelMetadataOverrides, createRuntimeConfig, formatModelDisplayName, getModelFamily, readAuthFromStore, } from './plugin.js';
@@ -58,7 +58,10 @@ export function toV2Model(model, config) {
         ? model.variants
         : buildReasoningVariants(model);
     const variants = Object.entries(variantSource).map(([id, variant]) => toV2Variant(id, variant));
-    const compaction = toCompactionSetting(config);
+    // The Responses endpoint also fronts Chat Completions models and mixed combos.
+    // Only direct Codex routes are known to support the in-band checkpoint by default.
+    const nativeByDefault = config.apiMode === 'responses' && config.compaction === undefined
+        && resolveProviderAliasForMetadata(model.id).startsWith('codex/');
     return {
         id: model.id,
         modelID: model.id,
@@ -85,7 +88,7 @@ export function toV2Model(model, config) {
             context: model.contextWindow ?? DEFAULT_CONTEXT_LIMIT,
             output: resolveOutputLimit(model),
         },
-        ...(compaction ? { settings: { compaction } } : {}),
+        ...(nativeByDefault ? { settings: { compaction: { type: 'native' } } } : {}),
     };
 }
 export function toV2Models(models, config) {
