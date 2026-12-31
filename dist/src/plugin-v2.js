@@ -58,6 +58,7 @@ export function toV2Model(model, config) {
         ? model.variants
         : buildReasoningVariants(model);
     const variants = Object.entries(variantSource).map(([id, variant]) => toV2Variant(id, variant));
+    const compaction = toCompactionSetting(config);
     return {
         id: model.id,
         modelID: model.id,
@@ -84,6 +85,7 @@ export function toV2Model(model, config) {
             context: model.contextWindow ?? DEFAULT_CONTEXT_LIMIT,
             output: resolveOutputLimit(model),
         },
+        ...(compaction ? { settings: { compaction } } : {}),
     };
 }
 export function toV2Models(models, config) {
@@ -120,12 +122,27 @@ async function resolveCredential(ctx, allowLegacy) {
     const envKey = process.env.OMNIROUTE_API_KEY;
     return { apiKey: envKey || undefined, native: false };
 }
+function toCompactionSetting(config) {
+    const value = config.compaction;
+    if (value === undefined || value === false)
+        return undefined;
+    if (value === 'native' || value === 'summary')
+        return { type: value };
+    if (typeof value === 'object' && (value.type === 'native' || value.type === 'summary')) {
+        return { type: value.type };
+    }
+    return undefined;
+}
 function buildProviderInfo(packageID, config, apiKey) {
     const settings = { baseURL: config.baseUrl };
     const headers = {};
     new Headers(config.headers).forEach((value, name) => { headers[name] = value; });
     if (apiKey) {
         settings.apiKey = apiKey;
+    }
+    const compaction = toCompactionSetting(config);
+    if (compaction) {
+        settings.compaction = compaction;
     }
     return {
         id: OMNIROUTE_PROVIDER_ID,

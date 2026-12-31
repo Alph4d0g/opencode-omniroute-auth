@@ -136,6 +136,9 @@ export interface V2ModelInfo {
     context: number;
     output: number;
   };
+  settings?: {
+    compaction?: { type: 'native' | 'summary' };
+  };
 }
 
 /**
@@ -165,6 +168,8 @@ export function toV2Model(model: OmniRouteModel, config: OmniRouteConfig): V2Mod
     toV2Variant(id, variant),
   );
 
+  const compaction = toCompactionSetting(config);
+
   return {
     id: model.id,
     modelID: model.id,
@@ -191,6 +196,7 @@ export function toV2Model(model: OmniRouteModel, config: OmniRouteConfig): V2Mod
       context: model.contextWindow ?? DEFAULT_CONTEXT_LIMIT,
       output: resolveOutputLimit(model),
     },
+    ...(compaction ? { settings: { compaction } } : {}),
   };
 }
 
@@ -231,6 +237,18 @@ async function resolveCredential(ctx: Context, allowLegacy: boolean): Promise<Re
   return { apiKey: envKey || undefined, native: false };
 }
 
+function toCompactionSetting(
+  config: OmniRouteConfig,
+): { type: 'native' | 'summary' } | undefined {
+  const value = config.compaction;
+  if (value === undefined || value === false) return undefined;
+  if (value === 'native' || value === 'summary') return { type: value };
+  if (typeof value === 'object' && (value.type === 'native' || value.type === 'summary')) {
+    return { type: value.type };
+  }
+  return undefined;
+}
+
 function buildProviderInfo(
   packageID: string,
   config: OmniRouteConfig,
@@ -241,6 +259,10 @@ function buildProviderInfo(
   new Headers(config.headers).forEach((value, name) => { headers[name] = value; });
   if (apiKey) {
     settings.apiKey = apiKey;
+  }
+  const compaction = toCompactionSetting(config);
+  if (compaction) {
+    settings.compaction = compaction;
   }
 
   return {

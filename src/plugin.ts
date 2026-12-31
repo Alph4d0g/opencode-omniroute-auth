@@ -242,19 +242,23 @@ export function createRuntimeConfig(
   const modelMetadata = getModelMetadataConfig(options);
   const modelNameDisplay = getModelNameDisplay(options);
   const hideModelAliases = getHideModelAliases(options);
+  const apiMode = getApiMode(options);
   const headers = getHeadersConfig(options);
+  const compaction = getCompactionConfig(options, apiMode);
+  const mergedHeaders = mergeCompactionHeaders(headers, compaction, apiMode);
 
   return {
     baseUrl,
     apiKey,
-    apiMode: getApiMode(options),
+    apiMode,
     modelCacheTtl,
     refreshOnList,
     modelsDev,
     modelMetadata,
     modelNameDisplay,
     hideModelAliases,
-    headers,
+    headers: mergedHeaders,
+    compaction,
   };
 }
 
@@ -422,6 +426,57 @@ function getHideModelAliases(options: Record<string, unknown> | undefined): bool
     return value;
   }
   return undefined;
+}
+
+export function normalizeCompactionConfig(
+  value: unknown,
+  apiMode: OmniRouteApiMode,
+): OmniRouteConfig['compaction'] {
+  if (value === false) return false;
+  if (value === 'summary' || value === 'native') return value;
+  if (isRecord(value) && (value.type === 'summary' || value.type === 'native')) {
+    return { type: value.type as 'summary' | 'native' };
+  }
+  if (value === undefined || value === null) {
+    return apiMode === 'responses' ? 'native' : undefined;
+  }
+  warn(`Unsupported compaction option: ${sanitizeForLog(String(value))}. Using ${apiMode === 'responses' ? 'native' : 'default'}.`);
+  return apiMode === 'responses' ? 'native' : undefined;
+}
+
+function getCompactionConfig(
+  options: Record<string, unknown> | undefined,
+  apiMode: OmniRouteApiMode,
+): OmniRouteConfig['compaction'] {
+  return normalizeCompactionConfig(options?.compaction, apiMode);
+}
+
+const CODEX_REMOTE_COMPACTION_BETA = 'remote_compaction_v2';
+
+function isNativeCompaction(compaction: OmniRouteConfig['compaction']): boolean {
+  if (compaction === undefined || compaction === false) return false;
+  if (compaction === 'native') return true;
+  return typeof compaction === 'object' && compaction.type === 'native';
+}
+
+function mergeCompactionHeaders(
+  headers: Record<string, string> | undefined,
+  compaction: OmniRouteConfig['compaction'],
+  apiMode: OmniRouteApiMode,
+): Record<string, string> | undefined {
+  if (!isNativeCompaction(compaction) || apiMode !== 'responses') {
+    return headers;
+  }
+
+  const merged: Record<string, string> = { ...(headers ?? {}) };
+  const key = Object.keys(merged).find((name) => name.toLowerCase() === 'x-codex-beta-features') ?? 'x-codex-beta-features';
+  const current = merged[key]?.trim() ?? '';
+  const features = current.split(',').map((value) => value.trim()).filter(Boolean);
+  if (!features.includes(CODEX_REMOTE_COMPACTION_BETA)) {
+    features.push(CODEX_REMOTE_COMPACTION_BETA);
+  }
+  merged[key] = features.join(',');
+  return merged;
 }
 
 function getHeadersConfig(options: Record<string, unknown> | undefined): Record<string, string> | undefined {

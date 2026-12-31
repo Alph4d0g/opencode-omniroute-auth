@@ -94,6 +94,9 @@ export interface OmniRouteModelsResponse {
     data: OmniRouteModel[];
 }
 export type OmniRouteApiMode = 'chat' | 'responses';
+export type OmniRouteCompactionConfig = 'native' | 'summary' | {
+    type: 'native' | 'summary';
+};
 /**
  * OmniRoute configuration
  */
@@ -141,6 +144,15 @@ export interface OmniRouteConfig {
      * (`CF-Access-Client-Id` / `CF-Access-Client-Secret`).
      */
     headers?: Record<string, string>;
+    /**
+     * OpenCode V2 native compaction setting for the registered provider.
+     *
+     * - `"native"` (default for `apiMode: "responses"`): use the provider's
+     *   compaction endpoint/trigger (OpenAI Responses remote compaction v2).
+     * - `"summary"`: use OpenCode's local summary compaction.
+     * - `false`: do not set a compaction preference.
+     */
+    compaction?: OmniRouteCompactionConfig | false;
 }
 export interface OmniRouteProviderModelModalities {
     text: boolean;

@@ -64,6 +64,11 @@ export interface V2ModelInfo {
         context: number;
         output: number;
     };
+    settings?: {
+        compaction?: {
+            type: 'native' | 'summary';
+        };
+    };
 }
 /**
  * Convert an OmniRoute model to a V2 model definition.

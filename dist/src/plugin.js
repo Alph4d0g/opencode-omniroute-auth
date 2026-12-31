@@ -150,18 +150,22 @@ export function createRuntimeConfig(options, apiKey) {
     const modelMetadata = getModelMetadataConfig(options);
     const modelNameDisplay = getModelNameDisplay(options);
     const hideModelAliases = getHideModelAliases(options);
+    const apiMode = getApiMode(options);
     const headers = getHeadersConfig(options);
+    const compaction = getCompactionConfig(options, apiMode);
+    const mergedHeaders = mergeCompactionHeaders(headers, compaction, apiMode);
     return {
         baseUrl,
         apiKey,
-        apiMode: getApiMode(options),
+        apiMode,
         modelCacheTtl,
         refreshOnList,
         modelsDev,
         modelMetadata,
         modelNameDisplay,
         hideModelAliases,
-        headers,
+        headers: mergedHeaders,
+        compaction,
     };
 }
 export async function readAuthFromStore(providerId) {
@@ -298,6 +302,45 @@ function getHideModelAliases(options) {
         return value;
     }
     return undefined;
+}
+export function normalizeCompactionConfig(value, apiMode) {
+    if (value === false)
+        return false;
+    if (value === 'summary' || value === 'native')
+        return value;
+    if (isRecord(value) && (value.type === 'summary' || value.type === 'native')) {
+        return { type: value.type };
+    }
+    if (value === undefined || value === null) {
+        return apiMode === 'responses' ? 'native' : undefined;
+    }
+    warn(`Unsupported compaction option: ${sanitizeForLog(String(value))}. Using ${apiMode === 'responses' ? 'native' : 'default'}.`);
+    return apiMode === 'responses' ? 'native' : undefined;
+}
+function getCompactionConfig(options, apiMode) {
+    return normalizeCompactionConfig(options?.compaction, apiMode);
+}
+const CODEX_REMOTE_COMPACTION_BETA = 'remote_compaction_v2';
+function isNativeCompaction(compaction) {
+    if (compaction === undefined || compaction === false)
+        return false;
+    if (compaction === 'native')
+        return true;
+    return typeof compaction === 'object' && compaction.type === 'native';
+}
+function mergeCompactionHeaders(headers, compaction, apiMode) {
+    if (!isNativeCompaction(compaction) || apiMode !== 'responses') {
+        return headers;
+    }
+    const merged = { ...(headers ?? {}) };
+    const key = Object.keys(merged).find((name) => name.toLowerCase() === 'x-codex-beta-features') ?? 'x-codex-beta-features';
+    const current = merged[key]?.trim() ?? '';
+    const features = current.split(',').map((value) => value.trim()).filter(Boolean);
+    if (!features.includes(CODEX_REMOTE_COMPACTION_BETA)) {
+        features.push(CODEX_REMOTE_COMPACTION_BETA);
+    }
+    merged[key] = features.join(',');
+    return merged;
 }
 function getHeadersConfig(options) {
     const raw = getStringRecord(options?.headers);
